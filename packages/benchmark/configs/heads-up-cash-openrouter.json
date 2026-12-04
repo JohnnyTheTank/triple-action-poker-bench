@@ -1,0 +1,32 @@
+{
+  "name": "Heads-Up Duplicate Cash OpenRouter",
+  "description": "Low-variance 2-player Duplicate Cash benchmark (20 hands per match x 2 seat swaps).",
+  "mode": "CASH",
+  "variant": "normal",
+  "maxPlayers": 2,
+  "startingChips": 500,
+  "maxHands": 20,
+  "seed": "tap-hu-cash-v1",
+  "duplicateDeals": true,
+  "baseSeedsCount": 1,
+  "concurrency": 2,
+  "maxRetries": 2,
+  "contestants": [
+    {
+      "id": "claude-sonnet-4",
+      "name": "Claude Sonnet 4",
+      "type": "openrouter",
+      "model": "anthropic/claude-sonnet-4",
+      "temperature": 0.2,
+      "memoryHands": 5
+    },
+    {
+      "id": "gpt-4.1",
+      "name": "GPT-4.1",
+      "type": "openrouter",
+      "model": "openai/gpt-4.1",
+      "temperature": 0.2,
+      "memoryHands": 5
+    }
+  ]
+}

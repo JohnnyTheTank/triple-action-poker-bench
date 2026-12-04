@@ -1,0 +1,6 @@
+rank,contestantId,name,model,gamesPlayed,handsPlayed,rating,totalSngPoints,avgSngPoints,winRate,avgPlacement,totalNetChips,netUnitsPer100Hands,matchingOptimalityPct,doubleWinRate,foldedBestHandRate,scoopCount,won72Count,firstTryValidRate,fallbackRate,p50LatencyMs,totalTokens,totalCostUsd
+1,glm-5.4-high,"GLM-5.4 (High)","z-ai/glm-5.4",1,10,1512,4,4.000,1.0000,1.000,182,1820,80.45,77.78,0,0,0,100,0,2847,74193,0.1437
+2,qwen3.8-2.4t-high,"Qwen3.8 2.4T (High)","qwen/qwen3.8-2.4t-a95b",1,10,1506,2,2.000,0.0000,2.000,107,1070,88.98,55.56,22.22,0,0,96.67,0,10287,91885,0.323
+3,kimi-k3.1-pro-high,"Kimi K3.1 Pro (High)","moonshotai/kimi-k3.1-pro",1,10,1500,1,1.000,0.0000,3.000,-31,-310,89.39,40,0,0,0,93.33,0,4233,73880,0.2256
+4,minimax-m4-high,"MiniMax M4 (High)","minimax/minimax-m4",1,10,1494,1,1.000,0.0000,4.000,-103,-1030,94.88,37.5,0,0,0,96.67,3.33,12160,86119,0.1093
+5,deepseek-v4-pro-high,"DeepSeek V4 Pro (High)","deepseek/deepseek-v4-pro-0813",1,10,1488,1,1.000,0.0000,5.000,-155,-1550,63.82,20,0,0,0,70,30,18932,85362,0.2191

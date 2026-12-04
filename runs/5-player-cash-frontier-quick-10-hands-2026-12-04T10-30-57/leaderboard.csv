@@ -1,0 +1,6 @@
+rank,contestantId,name,model,gamesPlayed,handsPlayed,rating,totalSngPoints,avgSngPoints,winRate,avgPlacement,totalNetChips,netUnitsPer100Hands,matchingOptimalityPct,doubleWinRate,foldedBestHandRate,scoopCount,won72Count,firstTryValidRate,fallbackRate,p50LatencyMs,totalTokens,totalCostUsd
+1,gpt-6.2-astra-high,"GPT-6.2 Astra (High)","openai/gpt-6.2-astra",1,10,1512,4,4.000,1.0000,1.000,141,1410,69.81,60,0,1,1,66.67,23.33,11818,44884,0.602
+2,fable-5.2-high,"Claude Fable 5.2 (High)","anthropic/claude-fable-5.2",1,10,1506,2,2.000,0.0000,2.000,106,1060,77.34,60,0,0,0,86.67,10,7690,86294,1.0938
+3,opus-5.5-high,"Claude Opus 5.5 (High)","anthropic/claude-opus-5.5",1,10,1500,1,1.000,0.0000,3.000,38,380,94.98,50,0,0,1,96.67,0,5816,97556,0.6259
+4,gemini-4-neon-high,"Gemini 4 Neon (High)","google/gemini-4-neon",1,10,1494,1,1.000,0.0000,4.000,-133,-1330,64.86,0,0,0,0,50,50,25007,54608,0.4772
+5,heuristic-anchor,"Heuristic MC Anchor","heuristic_bot",1,10,1488,1,1.000,0.0000,5.000,-152,-1520,78.83,11.11,0,0,0,100,0,1,0,0

@@ -1,0 +1,25 @@
+{
+  "name": "triple-action-poker-bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@8.15.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm --filter @tap-bench/engine test && pnpm --filter @tap-bench/api test && pnpm --filter @tap-bench/benchmark test",
+    "dev:api": "pnpm --filter @tap-bench/api dev",
+    "dev:web": "pnpm --filter @tap-bench/web dev",
+    "dev": "pnpm --parallel --filter @tap-bench/api --filter @tap-bench/web dev",
+    "bench": "pnpm --filter @tap-bench/benchmark bench",
+    "bench:smoke": "pnpm --filter @tap-bench/benchmark bench -- run --config configs/smoke-5p-cash-bots.json",
+    "bench:smoke:sng": "pnpm --filter @tap-bench/benchmark bench -- run --config configs/smoke-5p-sng-bots.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.8.3"
+  }
+}

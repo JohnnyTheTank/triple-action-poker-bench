@@ -1,0 +1,44 @@
+{
+  "name": "5-Player Sit'n'Go Smoke Benchmark",
+  "description": "Zero-cost local 5-Player Sit'n'Go Duplicate Benchmark (1 base seed x 5 seat rotations = 5 full SNGs) with synthetic LLM reasoning traces + baseline bots.",
+  "mode": "SIT_N_GO",
+  "variant": "normal",
+  "maxPlayers": 5,
+  "startingChips": 225,
+  "maxHands": 120,
+  "seed": "smoke-5p-sng-2026",
+  "duplicateDeals": true,
+  "baseSeedsCount": 1,
+  "concurrency": 2,
+  "maxRetries": 2,
+  "contestants": [
+    {
+      "id": "mock-claude",
+      "name": "Claude (Mock LLM)",
+      "type": "mock_llm",
+      "model": "mock/claude-sonnet-4"
+    },
+    {
+      "id": "mock-gpt",
+      "name": "GPT (Mock LLM)",
+      "type": "mock_llm",
+      "model": "mock/gpt-4.1"
+    },
+    {
+      "id": "mock-gemini",
+      "name": "Gemini (Mock LLM)",
+      "type": "mock_llm",
+      "model": "mock/gemini-2.5-pro"
+    },
+    {
+      "id": "heuristic-anchor",
+      "name": "Heuristic MC Bot",
+      "type": "heuristic_bot"
+    },
+    {
+      "id": "random-baseline",
+      "name": "Random Legal Bot",
+      "type": "random_bot"
+    }
+  ]
+}

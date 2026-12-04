@@ -1,0 +1,62 @@
+{
+  "name": "5-Player Cash Frontier Quick (10 Hands)",
+  "description": "Quick 10-hand 5-Player Cash Game: Opus 5.5 High, Fable 5.2 High, Gemini 4 Neon High, GPT-6.2 Astra High + Heuristic MC Anchor.",
+  "mode": "CASH",
+  "variant": "normal",
+  "maxPlayers": 5,
+  "startingChips": 500,
+  "handsPerGame": 10,
+  "seed": "frontier-5p-cash-quick-1",
+  "duplicateDeals": false,
+  "baseSeedsCount": 1,
+  "concurrency": 1,
+  "maxRetries": 2,
+  "timeoutsMs": {
+    "SELECTING": 25000,
+    "MATCHING": 30000,
+    "BETTING": 25000
+  },
+  "contestants": [
+    {
+      "id": "opus-5.5-high",
+      "name": "Claude Opus 5.5 (High)",
+      "type": "openrouter",
+      "model": "anthropic/claude-opus-5.5",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "fable-5.2-high",
+      "name": "Claude Fable 5.2 (High)",
+      "type": "openrouter",
+      "model": "anthropic/claude-fable-5.2",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "gemini-4-neon-high",
+      "name": "Gemini 4 Neon (High)",
+      "type": "openrouter",
+      "model": "google/gemini-4-neon",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "gpt-6.2-astra-high",
+      "name": "GPT-6.2 Astra (High)",
+      "type": "openrouter",
+      "model": "openai/gpt-6.2-astra",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "heuristic-anchor",
+      "name": "Heuristic MC Anchor",
+      "type": "heuristic_bot"
+    }
+  ]
+}

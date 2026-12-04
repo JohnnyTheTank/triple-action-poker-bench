@@ -1,0 +1,66 @@
+{
+  "name": "5-Player Sit'n'Go Top 5 Open-Source (High)",
+  "description": "Top 5 open-weight reasoning models on OpenRouter in High reasoning mode: MiniMax M4, GLM-5.4, Kimi K3.1 Pro, Qwen3.8 2.4T A95B, and DeepSeek V4 Pro (5 Duplicate-Deal SNGs).",
+  "mode": "SIT_N_GO",
+  "variant": "normal",
+  "maxPlayers": 5,
+  "startingChips": 225,
+  "maxHands": 120,
+  "seed": "opensource-5p-sng-v1",
+  "duplicateDeals": true,
+  "baseSeedsCount": 1,
+  "concurrency": 2,
+  "maxRetries": 2,
+  "timeoutsMs": {
+    "SELECTING": 60000,
+    "MATCHING": 75000,
+    "BETTING": 60000
+  },
+  "contestants": [
+    {
+      "id": "minimax-m4-high",
+      "name": "MiniMax M4 (High)",
+      "type": "openrouter",
+      "model": "minimax/minimax-m4",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "glm-5.4-high",
+      "name": "GLM-5.4 (High)",
+      "type": "openrouter",
+      "model": "z-ai/glm-5.4",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "kimi-k3.1-pro-high",
+      "name": "Kimi K3.1 Pro (High)",
+      "type": "openrouter",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "qwen3.8-2.4t-high",
+      "name": "Qwen3.8 2.4T (High)",
+      "type": "openrouter",
+      "model": "qwen/qwen3.8-2.4t-a95b",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    },
+    {
+      "id": "deepseek-v4-pro-high",
+      "name": "DeepSeek V4 Pro (High)",
+      "type": "openrouter",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "reasoningEffort": "high",
+      "maxTokens": 12000,
+      "memoryHands": 5
+    }
+  ]
+}

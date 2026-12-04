@@ -1,0 +1,24 @@
+{
+  "name": "@tap-bench/benchmark",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "bench": "tsx src/cli.ts",
+    "test": "node --import tsx --test test/**/*.test.ts"
+  },
+  "dependencies": {
+    "@tap-bench/api": "workspace:*",
+    "@tap-bench/engine": "workspace:*",
+    "dotenv": "^16.4.7",
+    "zod": "^3.24.2"
+  }
+}
