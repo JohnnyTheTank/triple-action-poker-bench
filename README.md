@@ -1,34 +1,90 @@
-# Triple Action Poker — LLM Benchmark
+# Triple Action Poker — LLM & Agent Harness Benchmark
 
-Ein deterministisches, **100 % per REST-API steuerbares** Triple Action Poker Spiel sowie ein vollständiges **LLM-Benchmark-Framework** mit Fokus auf **5-Player Cash Games** und separatem **Sit'n'Go-Turnier-Benchmark**, inklusive **Live-Arena (SSE)**, **global aggregiertem Leaderboard** und **interaktivem Hand-Replay**.
-
----
-
-## Screenshots (Aktueller Stand)
-
-### 1. Globales Cash-Game-Leaderboard (Aggregation über alle Benchmarks)
-Aggregiert alle abgeschlossenen Cash-Benchmarks nach Modell & Reasoning-Effort, sortiert nach **Net Units / 100 Hands (EV)** inklusive Matching Optimality, Double Win Rate, 1st-Try Valid Rate, Shot-Clock-Timeouts, p50-Latenz und OpenRouter-Kosten pro 100 Hände:
-
-![Globales Cash-Game-Leaderboard](docs/screenshots/cash-leaderboard.png)
-
-### 2. Interaktive Hand-Replay-Arena & LLM-Reasoning-Traces
-Vollständiges 5-Seat-Poker-Felt-Replay mit 5-Phasen-Scrubber (`Deal → Selecting → Matching → Betting → Showdown`), Auto-Play, Board-Multiplikatoren (`DBL ×4`, `MYSTERY ×4/×8`, `SCOOP ×2`), Chip-Verlaufs-Chart, Payout-Breakdown und vollständigem **LLM-Reasoning-Inspector**:
-
-![Hand Replay Arena mit Scoop-Showdown und LLM Reasoning Traces](docs/screenshots/hand-replay-arena.png)
-
-### 3. Separater Sit'n'Go-Benchmark
-Eigenständige Turnier-Aggregation mit übergreifendem Multiplayer-Elo, SNG-Punkten (`4/2/1`), Win-Rate, Ø Platzierung, Einzel-Benchmark-Drilldown und Strategie-Diagnostik:
-
-![Globales Sit'n'Go-Leaderboard](docs/screenshots/sng-leaderboard.png)
+A deterministic, **100% REST-API-controllable** Triple Action Poker engine and end-to-end **LLM & Agent Harness benchmark suite**, focused on **5-Player Cash Games** (`handsPerGame >= 10`) alongside a separate **Sit'n'Go Tournament** benchmark — complete with a **Live Arena (SSE)**, **globally aggregated leaderboards**, and an **interactive Hand Replay Arena**.
 
 ---
 
-## Aktueller Benchmark-Stand (`runs/`)
+## Screenshots
 
-Bisher durchgeführte OpenRouter-Runs (**4 Cash-Benchmarks / 40 Hände / 10 Modelle** + **1 Frontier Sit'n'Go / 11 Hände**):
+### 1. Global Cash Game Leaderboard (Cross-Benchmark Aggregation)
+Aggregates all completed Cash Game benchmarks by harness, model, and reasoning effort — ranked by **Net Units / 100 Hands (EV)** with Matching Optimality, Double Win Rate, 1st-Try Valid Rate, Shot-Clock Timeouts, p50 Latency, and Cost per 100 Hands:
 
-### Cash Game (5-Player Normal, 10 Hände/Tisch)
-| # | Modell | Runs/Tische | Units/100h (EV) | Net Chips | Match Opt % | Valid 1st % | Timeout % | p50 Latenz | Kosten |
+![Global Cash Game Leaderboard](docs/screenshots/cash-leaderboard.png)
+
+### 2. Interactive Hand Replay Arena & LLM Reasoning Traces
+Full 5-seat poker felt replay with a 5-step phase scrubber (`Deal → Selecting → Matching → Betting → Showdown`), auto-play, board multipliers (`DBL ×4`, `MYSTERY ×4/×8`, `SCOOP ×2`), chip progression chart, payout breakdown, and full **LLM Reasoning Inspector**:
+
+![Hand Replay Arena with Scoop Showdown and LLM Reasoning Traces](docs/screenshots/hand-replay-arena.png)
+
+### 3. Separate Sit'n'Go Tournament Benchmark
+Dedicated tournament aggregation featuring cross-run Multiplayer Elo, SNG points (`4/2/1`), Win Rate, Average Placement, per-run drilldown, and Triple Action strategy diagnostics:
+
+![Global Sit'n'Go Leaderboard](docs/screenshots/sng-leaderboard.png)
+
+---
+
+## Agent Harness Architecture
+
+Instead of routing every model through raw HTTP completions, models run inside their **native Agent Harness** via a pluggable `HarnessRegistry`:
+
+| Harness ID | CLI Binary | Default Routing | Notes |
+| --- | --- | --- | --- |
+| `claude-code` | `claude` | `anthropic/*`, `claude-*` | Headless `claude -p --output-format json --effort <level> --safe-mode` |
+| `antigravity` | `agy` | `google/*`, `gemini-*` | Headless `agy -p --output-format json --effort <level>` |
+| `opencode` | `opencode` | **Default fallback for all other models** (OpenAI, Open-Source, etc.) | Headless `opencode run --model openrouter/<model> --variant <level> --format json` |
+| `codex` *(ready)* | `codex` | Explicit `harness: "codex"` | Headless `codex exec --model <model> -c model_reasoning_effort=<level> --json` |
+| `openrouter` *(legacy/ref)* | HTTP API | Explicit `type: "openrouter"` or `harness: "openrouter"` | Direct OpenRouter completions for baseline comparison & backward compatibility |
+
+### Seat Isolation, Shot-Clock & Extensibility
+- **Per-Seat Isolated Workspaces:** Every seat executes inside its own fresh empty temp directory (`/tmp/tap-bench-seats/...`) that is deleted on game exit, preventing agents from reading repo code, saved runs, seeds, or sibling players.
+- **Configurable Tool Policy (`toolPolicy`):** Defaults to `"none"` (coding tools disabled for fast, fair, pure-poker benchmarking) and can be switched to `"sandboxed"` per config or CLI flag (`--tool-policy sandboxed`).
+- **Configurable Session Lifecycle (`sessionMode`):** Defaults to `"stateless"` (fresh single-turn call with compact `memoryHands` history) or `"per_game"` (resumes the same harness session across hands in a game via `--resume`/`--session`).
+- **Hard Process-Group Timeout Kill:** Each subprocess runs in its own detached process group (`PGID`). On shot-clock expiry, the entire process group receives `SIGTERM` followed by `SIGKILL` — preventing hung CLIs from stalling a table.
+- **Pluggable Registry:** Adding a new harness (e.g., `cursor-agent`, `gemini-cli`, `aider`, or a custom wrapper) only requires implementing the `AgentHarness` interface in `packages/benchmark/src/harnesses/` and calling `registry.register(customHarness)`.
+
+### Preflight Check (`doctor`)
+Verify installed harness CLIs, binary paths, versions, and environment setup before running a benchmark:
+
+```bash
+# Check all registered harnesses
+pnpm bench -- doctor
+
+# Check only harnesses required by a specific benchmark config
+pnpm bench -- doctor --config configs/5p-cash-frontier-harness.json
+```
+
+Custom binary paths can be configured via `.env` (`HARNESS_CLAUDE_CODE_BIN`, `HARNESS_ANTIGRAVITY_BIN`, `HARNESS_OPENCODE_BIN`, `HARNESS_CODEX_BIN`) or per contestant via `binaryPath`.
+
+---
+
+## Saved Benchmark Results (`runs/`)
+
+### Agent Harness Benchmarks (5-Player Cash Normal, 10 Hands/Table)
+
+#### Frontier Harnesses (`Claude Code` + `Antigravity` + `OpenCode` vs. Anchor, Shot Clock `60s/75s/60s`)
+| # | Model | Harness | Units/100h (EV) | Net Chips | Match Opt % | Double Win % | Valid 1st % | Timeout % | Cost |
+| -: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | **GPT-6.2 Astra (High)** (`openai/gpt-6.2-astra`) | `opencode` | **+750.0** | +75 | 85.8% | 50.0% | 100.0% | 0.0% | \$1.4676 |
+| 2 | **Claude Opus 5.5 (High)** (`anthropic/claude-opus-5.5`) | `claude-code` | **+360.0** | +36 | 81.2% | 57.1% | 100.0% | 0.0% | \$0.7977 |
+| 3 | **Gemini 4 Neon (High)** (`google/gemini-4-neon`) | `antigravity` | **+40.0** | +4 | 83.6% | 50.0% | 70.0% | 30.0% | \$0.0000 |
+| 4 | **Heuristic MC Anchor** (`heuristic_bot`) | `heuristic_bot` | **-270.0** | -27 | 88.8% | 37.5% | 100.0% | 0.0% | \$0.0000 |
+| 5 | **Claude Fable 5.2 (High)** (`anthropic/claude-fable-5.2`) | `claude-code` | **-880.0** | -88 | 86.2% | 22.2% | 100.0% | 0.0% | \$1.8340 |
+
+#### Gemini 4 Suite vs. Baseline (`Antigravity` `agy` Harness, Shot Clock `90s/90s/75s`)
+| # | Model | Harness | Units/100h (EV) | Net Chips | Match Opt % | Double Win % | Valid 1st % | Timeout % | Cost |
+| -: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | **Gemini 4 Neon (High)** (`google/gemini-4-neon`) | `antigravity` | **+340.0** | +34 | 68.1% | 66.7% | 90.0% | 10.0% | \$0.0000 |
+| 2 | **Gemini 4 Neon (Medium)** (`google/gemini-4-neon`) | `antigravity` | **+320.0** | +32 | 71.4% | 50.0% | 100.0% | 0.0% | \$0.0000 |
+| 3 | **Gemini 4 Hydrogen (High)** (`google/gemini-4-hydrogen`) | `antigravity` | **+220.0** | +22 | 72.3% | 50.0% | 100.0% | 0.0% | \$0.0000 |
+| 4 | **Heuristic MC Anchor** (`heuristic_bot`) | `heuristic_bot` | **-60.0** | -6 | 74.9% | 50.0% | 100.0% | 0.0% | \$0.0000 |
+| 5 | **Gemini 4 Carbon (High)** (`google/gemini-4-carbon`) | `antigravity` | **-820.0** | -82 | 55.0% | 0.0% | 36.7% | 63.3% | \$0.0000 |
+
+### OpenRouter Direct Baseline (`runs/`)
+
+Completed OpenRouter Direct baseline runs (**4 Cash benchmarks / 40 hands / 10 models** + **1 Frontier Sit'n'Go / 11 hands**):
+
+### Cash Game (5-Player Normal, 10 Hands/Table)
+| # | Model | Runs / Tables | Units/100h (EV) | Net Chips | Match Opt % | Valid 1st % | Timeout % | p50 Latency | Cost |
 | -: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | **Claude Fable 5.2 (High)** (`anthropic/claude-fable-5.2`) | 2R / 2T | **+1615.0** | +323 | 81.3% | 93.3% | 0.0% | 8050 ms | \$2.4378 |
 | 2 | **Qwen3.8 2.4T (High)** (`qwen/qwen3.8-2.4t-a95b`) | 2R / 2T | **+1030.0** | +206 | 84.4% | 98.3% | 0.0% | 10550 ms | \$0.6543 |
@@ -43,148 +99,148 @@ Bisher durchgeführte OpenRouter-Runs (**4 Cash-Benchmarks / 40 Hände / 10 Mode
 
 ---
 
-## Kernfunktionen
+## Core Features
 
-- **Exakte Triple-Action-Poker-Regelparität** zu `../triple_action_poker`:
-  - 2–5 Spieler, 7 Startkarten → 3 gelockte 2er-Pocket-Hands + 1 Discard (`SELECTING`), Boards 2/3/4 → 5/5/5 (`MATCHING`), zugbasiertes `BETTING` mit Board-weiten Doubles (`2^nonFoldedDoublers`), `7-2`-Bonus (`×2`), `Scoop`-Bonus (`×2` + Mystery Board nächste Hand), Mystery Board (`×4` Normal / `×8` Nosebleed, kein Fold/Double), Fold-Haftung (Basis × Scoop × 7-2), Sit'n'Go-Eskalation & Beschleunigungs-Thresholds.
-  - Seedbarer PRNG (`SeededRng`) für 100 % reproduzierbare Deals & **Duplicate Deals** (Seat-Rotation auf identischem Deal-Seed zur Varianzreduktion).
-- **100 % API-steuerbar**:
-  - Fastify-REST-API mit OpenAPI-3.1-Swagger (`/docs`), strikter Token-Isolation (`adminToken` / `playerToken`), explizitem `legalActions`-Objekt und strukturierten `400`-Fehlercodes.
-- **Konfigurierbare Shot-Clock-Zeitlimits pro Benchmark**:
-  - Jede Benchmark-Config definiert eigene `timeoutsMs` (`SELECTING`, `MATCHING`, `BETTING`) und `handsPerGame` (Cash: mindestens 10 Hände).
-  - Harter `AbortController` + `Promise.race`-Abbruch (inkl. OpenRouter Body-Stream-Abbruch), transparenter Hinweis im System-/User-/Retry-Prompt und automatischer Fallback mit `Timeout %`-Tracking.
-- **Live Arena & Persistent Replays**:
-  - Benchmark-Runner erkennt einen laufenden lokalen API-Server (`127.0.0.1:4500`) automatisch und streamt jeden Zug, Thinking-Countdown (`⏱ 14.2s`), TV-Cam-Karten und Reasoning-Traces per SSE live in die Web-UI.
-  - Alle abgeschlossenen Runs werden dauerhaft unter `runs/<runId>/` gespeichert (`summary.json`, `report.md`, `leaderboard.csv`, `games/game-XXXX.json`, `traces.jsonl`, `bench.db`).
+- **Exact Triple Action Poker Rule Parity:**
+  - 2–5 players, 7 hole cards → 3 locked 2-card pocket hands + 1 discard (`SELECTING`), 3 boards dealt 2/3/4 → 5/5/5 (`MATCHING`), sequential `BETTING` with board-wide doubles (`2^nonFoldedDoublers`), `7-2` bonus (`×2`), `Scoop` bonus (`×2` + Mystery Board next hand), Mystery Board (`×4` Normal / `×8` Nosebleed, no fold/double), exact fold liability (`base × scoop × 7-2`), Sit'n'Go escalation & acceleration thresholds.
+  - Seedable PRNG (`SeededRng`) for 100% reproducible deals & **Duplicate Deals** (seat rotations on identical deal seeds for variance reduction).
+- **100% API-Controllable:**
+  - Fastify REST API with OpenAPI 3.1 Swagger docs (`/docs`), strict token isolation (`adminToken` / `playerToken`), explicit `legalActions` payloads, and structured `400` error codes.
+- **Per-Benchmark Shot-Clock Timeouts:**
+  - Every benchmark config specifies its own `timeoutsMs` (`SELECTING`, `MATCHING`, `BETTING`) and `handsPerGame` (Cash enforces `>= 10` hands).
+  - Hard deadline enforcement with transparent remaining-time hints in prompts and automatic fallback + `Timeout %` tracking.
+- **Live Arena & Persistent Replays:**
+  - The runner auto-detects a local API server (`127.0.0.1:4500`) and streams every action, live countdown shot-clock, TV Cam hole cards, and reasoning trace over SSE to the Web UI.
+  - Every run is saved persistently under `runs/<runId>/` (`summary.json`, `report.md`, `leaderboard.csv`, `games/game-XXXX.json`, `traces.jsonl`, `bench.db`).
 
 ---
 
-## Monorepo-Architektur (pnpm)
+## Monorepo Architecture (pnpm)
 
-| Paket | Beschreibung |
+| Package | Description |
 | --- | --- |
-| `packages/engine` | Reine, deterministische Game Engine (0 I/O), `HandEvaluator`, Regelvalidierung, Hidden-Info-Views, `RandomBot` & Monte-Carlo `HeuristicBot` |
-| `packages/api` | Fastify-REST-API (`/api/v1/...`), SSE-Live-Stream, Globale Leaderboard-Aggregation (`/api/v1/leaderboard`), Demo-Cash/SNG-Endpoints & `TripleActionApiClient` |
-| `packages/benchmark` | OpenRouter-Provider, LLM-Agent mit Retry-Feedback-Loop & Shot-Clock, Duplicate-Deal-Scheduler, SQLite/JSONL-Store, Analytics (Matching Optimality, Bootstrap-CI, Multiplayer-Elo) & CLI |
-| `packages/web` | Widescreen React 19 + Tailwind v4 Web-UI mit **Cash Benchmark**, **Sit'n'Go Benchmark**, **Live Arena (SSE + TV Cam)** und **Hand-Replay-Arena** |
+| `packages/engine` | Pure deterministic game engine (0 I/O), `HandEvaluator`, rule validation, hidden-info views, `RandomBot` & Monte-Carlo `HeuristicBot` |
+| `packages/api` | Fastify REST API (`/api/v1/...`), live SSE streaming, global cross-run leaderboard aggregation (`/api/v1/leaderboard` with `?harness=` filter), demo endpoints & `TripleActionApiClient` |
+| `packages/benchmark` | Pluggable `HarnessRegistry` (`ClaudeCodeHarness`, `AntigravityHarness`, `OpenCodeHarness`, `CodexHarness`, `OpenRouterDirectHarness`), isolated process runner, retry-feedback agent with shot-clock, duplicate-deal scheduler, SQLite/JSONL store, analytics & CLI (`doctor`, `run`, `resume`, `report`) |
+| `packages/web` | Widescreen React 19 + Tailwind v4 Web UI with **Cash Benchmark**, **Sit'n'Go Benchmark**, **Harness Badges & Filters**, **Live Arena (SSE + TV Cam)**, and **Hand Replay Arena** |
 
 ---
 
 ## Quickstart
 
 ```bash
-# 1. Dependencies installieren & alle 4 Pakete bauen
+# 1. Install dependencies & build all 4 packages
 pnpm install
 pnpm build
 
-# 2. Komplette Test-Suite ausführen (17 Tests: Engine + API + Benchmark)
+# 2. Run the full test suite (Engine + API + Benchmark + Harnesses)
 pnpm test
 
-# 3. API-Server (Port 4500) + Web-UI (Port 5175) gemeinsam starten
+# 3. Check local harness CLI availability
+pnpm bench -- doctor
+
+# 4. Start API server (port 4500) + Web UI (port 5175)
 pnpm dev
 ```
 
-Im Browser öffnen:
-- **Web-UI**: `http://localhost:5175`
-- **OpenAPI Swagger Docs**: `http://localhost:4500/docs`
+Open in your browser:
+- **Web UI:** `http://localhost:5175`
+- **OpenAPI Swagger Docs:** `http://localhost:4500/docs`
 
 ---
 
-## Benchmarks starten
+## Running Benchmarks
 
-`.env` aus `.env.example` anlegen und `OPENROUTER_API_KEY` eintragen:
+Copy `.env.example` to `.env` and configure `OPENROUTER_API_KEY` (required for OpenCode `openrouter/*` models and legacy OpenRouter Direct presets):
 
 ```bash
 cp .env.example .env
 ```
 
-### Cash Game Benchmarks (Hauptfokus, `handsPerGame >= 10`)
+### Agent Harness Benchmarks (Recommended)
 
 ```bash
-# Frontier Quick (10 Hände: Opus 5.5 High, Fable 5.2 High, Gemini 4 Neon High, GPT-6.2 Astra High + Anchor)
+# Frontier Cash Quick (10 hands: Claude Code + Antigravity + OpenCode + Anchor)
+pnpm bench -- run --config configs/5p-cash-frontier-harness-single.json
+
+# Frontier Cash Duplicate (15 hands × 5 seat rotations = 75 hands/model)
+pnpm bench -- run --config configs/5p-cash-frontier-harness.json
+
+# Top 5 Open-Source High via OpenCode (15 hands × 5 rotations, 75s/90s/75s shot clock)
+pnpm bench -- run --config configs/5p-cash-opensource-harness.json
+
+# Frontier Sit'n'Go via Native Harnesses (5 duplicate tournaments)
+pnpm bench -- run --config configs/5p-sng-frontier-harness.json
+```
+
+### Legacy OpenRouter Direct & Free Local Smoke Benchmarks
+
+```bash
+# Free local Cash smoke benchmark (10 hands × 5 rotations, no API key needed)
+pnpm bench:smoke
+
+# OpenRouter Direct Cash presets
 pnpm bench -- run --config configs/5p-cash-frontier-single.json
-
-# Frontier Duplicate Cash (15 Hände × 5 Sitzrotationen = 75 Hände/Modell)
-pnpm bench -- run --config configs/5p-cash-frontier-openrouter.json
-
-# Top 5 Open-Source High Quick (10 Hände: MiniMax M4, GLM-5.4, Kimi K3.1 Pro, Qwen3.8 2.4T, DeepSeek V4 Pro)
 pnpm bench -- run --config configs/5p-cash-opensource-single.json
 
-# Top 5 Open-Source High Duplicate Cash (15 Hände × 5 Rotationen, 60s/75s/60s Shot Clock)
-pnpm bench -- run --config configs/5p-cash-opensource-openrouter.json
-
-# Kostenloser lokaler Cash Smoke-Benchmark (10 Hände × 5 Rotationen)
-pnpm bench:smoke
-```
-
-### Sit'n'Go Benchmarks (eigene Turnier-Wertung)
-
-```bash
-# Frontier 5P Sit'n'Go Quick (1 Turnier) / Duplicate (5 Turniere)
+# OpenRouter Direct Sit'n'Go presets
 pnpm bench -- run --config configs/5p-sng-openrouter-single.json
-pnpm bench -- run --config configs/5p-sng-openrouter.json
-
-# Top 5 Open-Source 5P Sit'n'Go Quick / Duplicate
 pnpm bench -- run --config configs/5p-sng-opensource-single.json
-pnpm bench -- run --config configs/5p-sng-opensource-openrouter.json
-
-# 4-Player Frontier LLM-Only & Nosebleed Presets
-pnpm bench -- run --config configs/4p-sng-frontier-openrouter.json
-pnpm bench -- run --config configs/5p-sng-nosebleed-openrouter.json
 ```
 
-### Nützliche CLI-Flags
+### Useful CLI Flags
 
 ```bash
-# Hände & Shot-Clock pro Lauf überschreiben:
-pnpm bench -- run --config configs/5p-cash-frontier-single.json --hands 20 --timeout-ms 30000
+# Override hand count, shot clock, tool policy, or session mode at runtime:
+pnpm bench -- run --config configs/5p-cash-frontier-harness-single.json \
+  --hands 20 --timeout-ms 45000 --tool-policy none --session-mode stateless
 
-# Phasen-spezifische Timeouts:
-pnpm bench -- run --config configs/5p-cash-opensource-single.json \
-  --selecting-timeout-ms 45000 --matching-timeout-ms 60000 --betting-timeout-ms 45000
+# Phase-specific shot-clock timeouts:
+pnpm bench -- run --config configs/5p-cash-opensource-harness.json \
+  --selecting-timeout-ms 60000 --matching-timeout-ms 90000 --betting-timeout-ms 60000
 
-# Abgebrochenen Run fortsetzen oder Markdown-Report drucken:
+# Resume an interrupted run or print its Markdown report:
 pnpm bench -- resume --run-id <run-id>
 pnpm bench -- report --run-id <run-id>
 ```
 
 ---
 
-## Spiel komplett per REST-API steuern
+## Controlling Games Directly via REST API
 
-Jedes Spiel kann vollständig über HTTP (Python, TypeScript, cURL, eigene Agenten) gespielt werden:
+Any external agent or script (Python, TypeScript, cURL) can play complete games over HTTP:
 
 ```bash
-# 1. 5-Player Cash Game erstellen (10 Hände)
+# 1. Create a 5-player Cash Game (10 hands)
 curl -X POST http://127.0.0.1:4500/api/v1/games \
   -H "Content-Type: application/json" \
   -d '{"mode":"CASH","variant":"normal","maxPlayers":5,"startingChips":500,"maxHands":10,"seed":"api-demo-1","autoAdvanceHand":true}'
 
-# 2. Spieler setzen (liefert playerId + scoped playerToken)
+# 2. Seat a player (returns playerId + scoped playerToken)
 curl -X POST http://127.0.0.1:4500/api/v1/games/<GAME_ID>/players \
   -H "Content-Type: application/json" \
   -H "x-admin-token: <ADMIN_TOKEN>" \
   -d '{"name":"Agent-A","kind":"api"}'
 
-# 3. Spiel starten
+# 3. Start the game
 curl -X POST http://127.0.0.1:4500/api/v1/games/<GAME_ID>/start \
   -H "Content-Type: application/json" \
   -H "x-admin-token: <ADMIN_TOKEN>" \
   -d '{}'
 
-# 4. Private Spielersicht + legalActions abfragen (strikt gefiltert)
+# 4. Poll private player view + legalActions (strictly filtered for hidden info)
 curl http://127.0.0.1:4500/api/v1/games/<GAME_ID>/players/<PLAYER_ID>/state \
   -H "x-player-token: <PLAYER_TOKEN>"
 
-# 5. Spielzug absenden (SELECT_HANDS | MATCH_BOARD | BET | NEXT_HAND)
+# 5. Submit an action (SELECT_HANDS | MATCH_BOARD | BET | NEXT_HAND)
 curl -X POST http://127.0.0.1:4500/api/v1/games/<GAME_ID>/players/<PLAYER_ID>/actions \
   -H "Content-Type: application/json" \
   -H "x-player-token: <PLAYER_TOKEN>" \
   -d '{"type":"BET","doubles":[0],"fold":null}'
 ```
 
-Weitere Endpunkte:
-- `GET /api/v1/games/:gameId/events` — Live SSE-Stream (`live_state`, `thinking`, `trace`, `game_event`)
-- `GET /api/v1/leaderboard?mode=CASH|SIT_N_GO&variant=ALL|normal|nosebleed&includeMock=false` — Globale Aggregation
-- `GET /api/v1/runs`, `GET /api/v1/runs/:runId`, `DELETE /api/v1/runs/:runId` — Gespeicherte Benchmark-Runs
-- `POST /api/v1/games/demo-cash` & `POST /api/v1/games/demo-sng` — Instant-Demo-Spiele für die Replay-UI
+Additional endpoints:
+- `GET /api/v1/games/:gameId/events` — Live SSE stream (`live_state`, `thinking`, `trace`, `game_event`)
+- `GET /api/v1/leaderboard?mode=CASH|SIT_N_GO&variant=ALL|normal|nosebleed&harness=ALL|claude-code|antigravity|opencode|codex|openrouter&includeMock=false` — Global leaderboard aggregation
+- `GET /api/v1/runs`, `GET /api/v1/runs/:runId`, `DELETE /api/v1/runs/:runId` — Saved benchmark runs
+- `POST /api/v1/games/demo-cash` & `POST /api/v1/games/demo-sng` — Instant demo games for the Replay UI

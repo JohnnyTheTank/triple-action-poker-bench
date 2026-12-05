@@ -7,8 +7,17 @@ import {
 } from '@tap-bench/api';
 import { getSngPlacementPoints, type GameAction, type HandRecord } from '@tap-bench/engine';
 import { BotBenchmarkAgent, LlmBenchmarkAgent, type BenchmarkAgent } from '../agents/llmAgent.js';
+import {
+  HarnessLlmProvider,
+  SeatWorkspaceManager,
+  checkHarnessesHealth,
+  createDefaultHarnessRegistry,
+  formatHealthReport,
+  resolveContestantHarnessId,
+  type HarnessRegistry,
+} from '../harnesses/index.js';
 import { computeBenchmarkMetrics } from '../metrics/analytics.js';
-import { OpenRouterProvider, type LlmProvider } from '../providers/openrouter.js';
+import { type LlmProvider } from '../providers/openrouter.js';
 import { RunStore } from '../storage/runStore.js';
 import {
   DEFAULT_PHASE_TIMEOUTS_MS,
@@ -27,6 +36,8 @@ import { buildMatchSchedule, type ScheduledGame } from './scheduler.js';
 export interface RunBenchmarkOptions {
   runId?: string;
   provider?: LlmProvider;
+  harnessRegistry?: HarnessRegistry;
+  skipPreflight?: boolean;
   onProgress?: (message: string) => void;
   /** If true, always run in-process without probing localhost:4500 (used in unit tests). */
   forceEmbedded?: boolean;
@@ -37,7 +48,7 @@ async function detectLiveApiUrl(): Promise<string | null> {
   const host = process.env.API_HOST ?? '127.0.0.1';
   const candidate = `http://${host}:${port}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 450);
+  const timer = setTimeout(() => controller.abort(), 2000);
   try {
     const res = await fetch(`${candidate}/health`, { signal: controller.signal });
     clearTimeout(timer);
@@ -95,14 +106,28 @@ export class BenchmarkRunner {
       apiClient = new TripleActionApiClient(createFastifyInjectTransport(embeddedApp));
     }
 
-    const provider = options.provider ?? new OpenRouterProvider();
+    const registry = options.harnessRegistry ?? createDefaultHarnessRegistry(options.provider);
     const concurrency = Math.max(1, config.concurrency ?? 2);
+
+    // Preflight check: verify all required local harnesses exist before starting games
+    const usesCliHarnesses = normalizedConfig.contestants.some((c) => {
+      const hId = resolveContestantHarnessId(c, normalizedConfig.defaultHarness);
+      return Boolean(hId && hId !== 'openrouter');
+    });
+    if (!options.skipPreflight && usesCliHarnesses) {
+      const preflight = await checkHarnessesHealth(registry, normalizedConfig);
+      if (!preflight.ok) {
+        const report = formatHealthReport(preflight.statuses);
+        throw new Error(`Harness preflight failed — missing required CLI(s):\n\n${report}`);
+      }
+    }
 
     const writeCheckpoint = (status: RunSummary['status']): RunSummary => {
       const completed = store.loadCompletedGames().sort((a, b) => a.gameIndex - b.gameIndex);
       const leaderboard = computeBenchmarkMetrics(normalizedConfig.contestants, completed, {
         computeMatchingOracle: true,
         mode: normalizedConfig.mode,
+        defaultHarness: normalizedConfig.defaultHarness,
       });
       const gamesIndex: RunGameIndexEntry[] = completed.map((g) => {
         const winner = g.players.find((p) => p.placement === 1) ?? g.players[0];
@@ -168,7 +193,7 @@ export class BenchmarkRunner {
             normalizedConfig,
             item,
             apiClient,
-            provider,
+            registry,
             isExternalApi,
             log,
           );
@@ -194,9 +219,30 @@ export class BenchmarkRunner {
     }
   }
 
-  private createAgent(contestant: ContestantConfig, seed: string, maxRetries: number, provider: LlmProvider): BenchmarkAgent {
-    if (contestant.type === 'openrouter') {
-      return new LlmBenchmarkAgent(contestant, provider, maxRetries, `${seed}:fallback:${contestant.id}`);
+  private createAgent(
+    contestant: ContestantConfig,
+    config: BenchmarkConfig,
+    seed: string,
+    maxRetries: number,
+    registry: HarnessRegistry,
+    seatCwd: string,
+  ): BenchmarkAgent {
+    const harnessId = resolveContestantHarnessId(contestant, config.defaultHarness);
+    if (harnessId) {
+      const harness = registry.getOrThrow(harnessId);
+      const harnessProvider = new HarnessLlmProvider({
+        harness,
+        contestant,
+        config,
+        cwd: seatCwd,
+      });
+      return new LlmBenchmarkAgent(
+        contestant,
+        harnessProvider,
+        maxRetries,
+        `${seed}:fallback:${contestant.id}`,
+        harnessId,
+      );
     }
     return new BotBenchmarkAgent(contestant, `${seed}:bot:${contestant.id}`);
   }
@@ -206,12 +252,13 @@ export class BenchmarkRunner {
     config: BenchmarkConfig,
     scheduled: ScheduledGame,
     apiClient: TripleActionApiClient,
-    provider: LlmProvider,
+    registry: HarnessRegistry,
     isExternalApi: boolean,
     log: (msg: string) => void,
   ): Promise<SavedGameArtifact> {
     const startedAt = new Date().toISOString();
     const maxRetries = config.maxRetries ?? 2;
+    const workspaceManager = new SeatWorkspaceManager();
 
     const created = await apiClient.createGame({
       mode: config.mode,
@@ -235,29 +282,42 @@ export class BenchmarkRunner {
       playerToken: string;
       seatIndex: number;
       contestant: ContestantConfig;
+      harnessId?: string;
       agent: BenchmarkAgent;
     }> = [];
 
-    for (let seatIdx = 0; seatIdx < scheduled.lineup.length; seatIdx++) {
-      const contestant = scheduled.lineup[seatIdx];
-      const joined = await apiClient.addPlayer(created.gameId, created.adminToken, {
-        name: contestant.name,
-        kind: 'api', // Benchmark runner controls every seat via REST API so all traces are captured uniformly!
-        seatIndex: seatIdx,
-        metadata: {
-          contestantId: contestant.id,
-          model: contestant.model ?? contestant.type,
-          type: contestant.type,
-        },
-      });
-      seated.push({
-        playerId: joined.playerId,
-        playerToken: joined.playerToken,
-        seatIndex: joined.seatIndex,
-        contestant,
-        agent: this.createAgent(contestant, `${scheduled.baseSeed}:g${scheduled.gameIndex}`, maxRetries, provider),
-      });
-    }
+    try {
+      for (let seatIdx = 0; seatIdx < scheduled.lineup.length; seatIdx++) {
+        const contestant = scheduled.lineup[seatIdx];
+        const harnessId = resolveContestantHarnessId(contestant, config.defaultHarness);
+        const seatCwd = workspaceManager.createSeatWorkspace(created.gameId, seatIdx);
+        const joined = await apiClient.addPlayer(created.gameId, created.adminToken, {
+          name: contestant.name,
+          kind: 'api', // Benchmark runner controls every seat via REST API so all traces are captured uniformly!
+          seatIndex: seatIdx,
+          metadata: {
+            contestantId: contestant.id,
+            model: contestant.model ?? contestant.type,
+            type: contestant.type,
+            ...(harnessId ? { harness: harnessId } : {}),
+          },
+        });
+        seated.push({
+          playerId: joined.playerId,
+          playerToken: joined.playerToken,
+          seatIndex: joined.seatIndex,
+          contestant,
+          harnessId,
+          agent: this.createAgent(
+            contestant,
+            config,
+            `${scheduled.baseSeed}:g${scheduled.gameIndex}`,
+            maxRetries,
+            registry,
+            seatCwd,
+          ),
+        });
+      }
 
     await apiClient.startGame(created.gameId, created.adminToken, {
       preserveSeatOrder: true,
@@ -405,6 +465,7 @@ export class BenchmarkRunner {
           contestantId: seat.contestant.id,
           name: seat.contestant.name,
           model: seat.contestant.model ?? seat.contestant.type,
+          ...(seat.harnessId ? { harness: seat.harnessId } : {}),
           seatIndex: seat.seatIndex,
           startingChips: pState.startingChips,
           endingChips: Math.round(pState.chips),
@@ -425,6 +486,7 @@ export class BenchmarkRunner {
           contestantId: seat.contestant.id,
           name: seat.contestant.name,
           model: seat.contestant.model ?? seat.contestant.type,
+          ...(seat.harnessId ? { harness: seat.harnessId } : {}),
           seatIndex: seat.seatIndex,
           startingChips: pState.startingChips,
           endingChips: Math.round(pState.chips),
@@ -437,22 +499,26 @@ export class BenchmarkRunner {
 
     playersSummary.sort((a, b) => a.placement - b.placement);
 
-    return {
-      runId,
-      gameIndex: scheduled.gameIndex,
-      gameId: created.gameId,
-      baseSeed: scheduled.baseSeed,
-      seed: created.seed,
-      seatRotation: scheduled.seatRotation,
-      mode: config.mode,
-      variant: config.variant,
-      handsPlayed: hands.length,
-      startedAt,
-      completedAt: new Date().toISOString(),
-      players: playersSummary,
-      hands,
-      traces,
-    };
+      return {
+        runId,
+        gameIndex: scheduled.gameIndex,
+        gameId: created.gameId,
+        baseSeed: scheduled.baseSeed,
+        seed: created.seed,
+        seatRotation: scheduled.seatRotation,
+        mode: config.mode,
+        variant: config.variant,
+        handsPlayed: hands.length,
+        startedAt,
+        completedAt: new Date().toISOString(),
+        players: playersSummary,
+        hands,
+        traces,
+      };
+    } finally {
+      await Promise.all(seated.map((s) => s.agent.cleanup?.().catch(() => {})));
+      workspaceManager.cleanupAll();
+    }
   }
 }
 

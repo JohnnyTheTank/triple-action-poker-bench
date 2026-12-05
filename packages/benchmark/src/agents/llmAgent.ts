@@ -17,12 +17,14 @@ export interface AgentDecisionResult {
 
 export interface BenchmarkAgent {
   readonly contestant: ContestantConfig;
+  readonly harnessId?: string;
   decide(params: {
     view: PlayerView;
     recentHands: readonly HandRecord[];
     timeoutLimitMs?: number;
     submitAttempt: (action: GameAction) => Promise<{ ok: true; view: PlayerView } | { ok: false; errorMessage: string }>;
   }): Promise<{ view: PlayerView; trace: DecisionTrace }>;
+  cleanup?(): Promise<void>;
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> | null {
@@ -59,11 +61,18 @@ export class LlmBenchmarkAgent implements BenchmarkAgent {
 
   constructor(
     public readonly contestant: ContestantConfig,
-    private readonly provider: LlmProvider,
+    private readonly provider: LlmProvider & { cleanup?: () => Promise<void> },
     private readonly maxRetries = 2,
     fallbackSeed = 'llm-fallback',
+    public readonly harnessId?: string,
   ) {
     this.fallbackBot = new RandomBot(fallbackSeed);
+  }
+
+  async cleanup(): Promise<void> {
+    if (this.provider.cleanup) {
+      await this.provider.cleanup();
+    }
   }
 
   async decide(params: {
@@ -201,6 +210,7 @@ export class LlmBenchmarkAgent implements BenchmarkAgent {
               contestantId: this.contestant.id,
               contestantName: this.contestant.name,
               model,
+              ...(this.harnessId ? { harness: this.harnessId } : {}),
               action: parsed.value,
               reasoning: lastReasoning,
               rawResponse: lastRawResponse,
@@ -257,6 +267,7 @@ export class LlmBenchmarkAgent implements BenchmarkAgent {
         contestantId: this.contestant.id,
         contestantName: this.contestant.name,
         model,
+        ...(this.harnessId ? { harness: this.harnessId } : {}),
         action: fallbackAction,
         reasoning: lastReasoning ? `${reasonBanner}\n${lastReasoning}` : reasonBanner,
         rawResponse: lastRawResponse,

@@ -25,6 +25,7 @@ import type {
   ThinkingEntry,
 } from '../types';
 import { ChipChart } from './ChipChart';
+import { HarnessBadge } from './HarnessBadge';
 import { PlayingCard } from './PlayingCard';
 
 interface LiveArenaViewProps {
@@ -161,8 +162,8 @@ export const LiveArenaView: React.FC<LiveArenaViewProps> = ({
           </p>
         </div>
         <div className="mx-auto max-w-xl rounded-2xl border border-slate-800 bg-slate-900/80 p-4 text-left font-mono text-xs text-emerald-300 space-y-1.5">
-          <div className="text-slate-400"># Quick-Test (1 Turnier: Opus 5.5, Fable 5.2, Gemini 4 Neon, GPT-6.2 Astra):</div>
-          <div>pnpm bench -- run --config configs/5p-sng-openrouter-single.json</div>
+          <div className="text-slate-400"># Harness Cash Benchmark (Claude Code + Antigravity + OpenCode):</div>
+          <div>pnpm bench -- run --config configs/5p-cash-frontier-harness.json</div>
           <div className="text-slate-400 pt-2"># Oder kostenloser Smoke-Test:</div>
           <div>pnpm bench:smoke</div>
         </div>
@@ -420,8 +421,12 @@ export const LiveArenaView: React.FC<LiveArenaViewProps> = ({
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="text-xs font-bold text-white truncate">{p.name}</span>
+                                <HarnessBadge
+                                  harness={typeof p.metadata?.harness === 'string' ? p.metadata.harness : undefined}
+                                  type={typeof p.metadata?.type === 'string' ? p.metadata.type : undefined}
+                                />
                                 {isDealer && (
                                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[9px] font-black text-slate-950">
                                     D

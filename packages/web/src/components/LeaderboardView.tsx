@@ -25,9 +25,12 @@ import type {
   RunSummary,
 } from '../types';
 
+import { HarnessBadge } from './HarnessBadge';
+
 export interface LeaderboardFilters {
   includeMock: boolean;
   variant: string;
+  harness: string;
 }
 
 interface LeaderboardViewProps {
@@ -154,7 +157,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               />
               <KpiCard
                 icon={<Coins className="h-5 w-5 text-purple-400" />}
-                label="Run-Kosten (OpenRouter)"
+                label="Run-Kosten"
                 value={`$${runSummary.totalCostUsd.toFixed(4)}`}
                 sub={`${runSummary.leaderboard.reduce((s, m) => s + m.totalTokens, 0).toLocaleString()} Tokens`}
               />
@@ -279,6 +282,19 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               <option value="ALL">Alle Varianten</option>
               <option value="normal">Normal</option>
               <option value="nosebleed">Nosebleed</option>
+            </select>
+
+            <select
+              value={filters.harness}
+              onChange={(e) => onChangeFilters({ ...filters, harness: e.target.value })}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-semibold text-slate-200"
+            >
+              <option value="ALL">Alle Harnesses</option>
+              <option value="claude-code">Claude Code</option>
+              <option value="antigravity">Antigravity</option>
+              <option value="opencode">OpenCode</option>
+              <option value="codex">Codex</option>
+              <option value="openrouter">OpenRouter Direct</option>
             </select>
           </div>
         </div>
@@ -556,7 +572,10 @@ const MetricsTable: React.FC<{
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-semibold text-white">{m.name}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-white">{m.name}</span>
+                      <HarnessBadge harness={m.harness} type={m.type} />
+                    </div>
                     <div className="text-xs font-mono text-slate-400">{m.model}</div>
                   </td>
                   {showRunsColumn && (

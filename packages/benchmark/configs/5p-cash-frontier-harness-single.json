@@ -1,0 +1,67 @@
+{
+  "name": "5-Player Cash Frontier Harnesses Quick (10 Hands)",
+  "description": "Quick single-table 10-hand Cash Game running Claude Code, Antigravity, and OpenCode harnesses.",
+  "mode": "CASH",
+  "variant": "normal",
+  "maxPlayers": 5,
+  "startingChips": 500,
+  "handsPerGame": 10,
+  "seed": "tap-5p-cash-frontier-harness-quick-v1",
+  "duplicateDeals": false,
+  "baseSeedsCount": 1,
+  "concurrency": 1,
+  "maxRetries": 2,
+  "defaultHarness": "auto",
+  "toolPolicy": "none",
+  "sessionMode": "stateless",
+  "timeoutsMs": {
+    "SELECTING": 60000,
+    "MATCHING": 75000,
+    "BETTING": 60000
+  },
+  "contestants": [
+    {
+      "id": "opus-5-5-cc",
+      "name": "Claude Opus 5.5 (High)",
+      "type": "harness",
+      "harness": "claude-code",
+      "model": "anthropic/claude-opus-5.5",
+      "harnessModel": "opus",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "fable-5-2-cc",
+      "name": "Claude Fable 5.2 (High)",
+      "type": "harness",
+      "harness": "claude-code",
+      "model": "anthropic/claude-fable-5.2",
+      "harnessModel": "fable",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "gemini-4-neon-agy",
+      "name": "Gemini 4 Neon (High)",
+      "type": "harness",
+      "harness": "antigravity",
+      "model": "google/gemini-4-neon",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "gpt-6-2-astra-oc",
+      "name": "GPT-6.2 Astra (High)",
+      "type": "harness",
+      "harness": "opencode",
+      "model": "openai/gpt-6.2-astra",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "heuristic-anchor",
+      "name": "Heuristic MC Anchor",
+      "type": "heuristic_bot"
+    }
+  ]
+}

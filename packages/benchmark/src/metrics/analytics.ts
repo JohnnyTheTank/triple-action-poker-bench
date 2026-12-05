@@ -7,6 +7,8 @@ import {
   type HandIndex,
   type HandRecord,
 } from '@tap-bench/engine';
+import type { HarnessId } from '../harnesses/types.js';
+import { resolveContestantHarnessId } from '../harnesses/registry.js';
 import type { ContestantConfig, ContestantMetrics, SavedGameArtifact } from '../types.js';
 
 const PERMUTATIONS: readonly [HandIndex, HandIndex, HandIndex][] = [
@@ -138,7 +140,7 @@ function computeMultiplayerRatings(
 export function computeBenchmarkMetrics(
   contestants: readonly ContestantConfig[],
   games: readonly SavedGameArtifact[],
-  options: { computeMatchingOracle?: boolean; mode?: 'CASH' | 'SIT_N_GO' } = {},
+  options: { computeMatchingOracle?: boolean; mode?: 'CASH' | 'SIT_N_GO'; defaultHarness?: HarnessId | 'auto' } = {},
 ): ContestantMetrics[] {
   const computeOracle = options.computeMatchingOracle ?? true;
   const oracleRng = new SeededRng('matching-oracle-v1');
@@ -264,11 +266,14 @@ export function computeBenchmarkMetrics(
         ? matchingOptScores.reduce((s, v) => s + v, 0) / matchingOptScores.length
         : 0;
 
+    const resolvedHarness = resolveContestantHarnessId(c, options.defaultHarness);
+
     return {
       contestantId: c.id,
       name: c.name,
       model: c.model ?? c.type,
       type: c.type,
+      ...(resolvedHarness ? { harness: resolvedHarness } : {}),
       gamesPlayed,
       handsPlayed,
       wins,
@@ -331,12 +336,12 @@ export function renderMarkdownReport(name: string, mode: string, variant: string
       ``,
       `- **Mode**: CASH (${variant})`,
       ``,
-      `| Rank | Model / Contestant | Units/100h (95% CI) | Net Chips | Hands | Match Opt % | Double Win % | Valid 1st % | Timeout % | Cost (USD) |`,
-      `| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |`,
+      `| Rank | Model / Contestant | Harness | Units/100h (95% CI) | Net Chips | Hands | Match Opt % | Double Win % | Valid 1st % | Timeout % | Cost (USD) |`,
+      `| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |`,
     ];
     leaderboard.forEach((m, idx) => {
       lines.push(
-        `| ${idx + 1} | **${m.name}** (\`${m.model}\`) | ${m.netUnitsPer100Hands >= 0 ? '+' : ''}${m.netUnitsPer100Hands.toFixed(1)} [${m.netUnitsCi95Low.toFixed(1)}, ${m.netUnitsCi95High.toFixed(1)}] | ${m.totalNetChips >= 0 ? '+' : ''}${m.totalNetChips} | ${m.handsPlayed} | ${m.matchingOptimalityPct.toFixed(1)}% | ${m.doubleWinRate.toFixed(1)}% | ${m.firstTryValidRate.toFixed(1)}% | ${m.timeoutRate.toFixed(1)}% | $${m.totalCostUsd.toFixed(4)} |`,
+        `| ${idx + 1} | **${m.name}** (\`${m.model}\`) | ${m.harness ?? m.type} | ${m.netUnitsPer100Hands >= 0 ? '+' : ''}${m.netUnitsPer100Hands.toFixed(1)} [${m.netUnitsCi95Low.toFixed(1)}, ${m.netUnitsCi95High.toFixed(1)}] | ${m.totalNetChips >= 0 ? '+' : ''}${m.totalNetChips} | ${m.handsPlayed} | ${m.matchingOptimalityPct.toFixed(1)}% | ${m.doubleWinRate.toFixed(1)}% | ${m.firstTryValidRate.toFixed(1)}% | ${m.timeoutRate.toFixed(1)}% | $${m.totalCostUsd.toFixed(4)} |`,
       );
     });
     return lines.join('\n');
@@ -347,13 +352,13 @@ export function renderMarkdownReport(name: string, mode: string, variant: string
     ``,
     `- **Mode**: ${mode} (${variant})`,
     ``,
-    `| Rank | Model / Contestant | Rating | SNG Pts (Avg) | Win % | Avg Place | Units/100h (95% CI) | Match Opt % | Valid 1st % | Timeout % | Cost (USD) |`,
-    `| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |`,
+    `| Rank | Model / Contestant | Harness | Rating | SNG Pts (Avg) | Win % | Avg Place | Units/100h (95% CI) | Match Opt % | Valid 1st % | Timeout % | Cost (USD) |`,
+    `| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |`,
   ];
 
   leaderboard.forEach((m, idx) => {
     lines.push(
-      `| ${idx + 1} | **${m.name}** (\`${m.model}\`) | ${m.rating} | ${m.totalSngPoints} (${m.avgSngPoints.toFixed(2)}) | ${(m.winRate * 100).toFixed(1)}% | ${m.avgPlacement.toFixed(2)} | ${m.netUnitsPer100Hands >= 0 ? '+' : ''}${m.netUnitsPer100Hands.toFixed(1)} [${m.netUnitsCi95Low.toFixed(1)}, ${m.netUnitsCi95High.toFixed(1)}] | ${m.matchingOptimalityPct.toFixed(1)}% | ${m.firstTryValidRate.toFixed(1)}% | ${m.timeoutRate.toFixed(1)}% | $${m.totalCostUsd.toFixed(4)} |`,
+      `| ${idx + 1} | **${m.name}** (\`${m.model}\`) | ${m.harness ?? m.type} | ${m.rating} | ${m.totalSngPoints} (${m.avgSngPoints.toFixed(2)}) | ${(m.winRate * 100).toFixed(1)}% | ${m.avgPlacement.toFixed(2)} | ${m.netUnitsPer100Hands >= 0 ? '+' : ''}${m.netUnitsPer100Hands.toFixed(1)} [${m.netUnitsCi95Low.toFixed(1)}, ${m.netUnitsCi95High.toFixed(1)}] | ${m.matchingOptimalityPct.toFixed(1)}% | ${m.firstTryValidRate.toFixed(1)}% | ${m.timeoutRate.toFixed(1)}% | $${m.totalCostUsd.toFixed(4)} |`,
     );
   });
 
@@ -366,6 +371,7 @@ export function renderCsvReport(leaderboard: ContestantMetrics[]): string {
     'contestantId',
     'name',
     'model',
+    'harness',
     'gamesPlayed',
     'handsPlayed',
     'rating',
@@ -392,6 +398,7 @@ export function renderCsvReport(leaderboard: ContestantMetrics[]): string {
       m.contestantId,
       `"${m.name.replace(/"/g, '""')}"`,
       `"${m.model.replace(/"/g, '""')}"`,
+      `"${(m.harness ?? m.type).replace(/"/g, '""')}"`,
       m.gamesPlayed,
       m.handsPlayed,
       m.rating,

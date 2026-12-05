@@ -23,6 +23,7 @@ interface StoredContestantMetric {
   name: string;
   model: string;
   type: string;
+  harness?: string;
   gamesPlayed: number;
   handsPlayed: number;
   wins: number;
@@ -73,6 +74,7 @@ interface StoredRunSummary {
       id: string;
       name: string;
       type: string;
+      harness?: string;
       model?: string;
       reasoningEffort?: string;
     }>;
@@ -133,7 +135,7 @@ function readAllRawSummaries(runsDir: string): StoredRunSummary[] {
 function isSmokeOrMockRun(run: StoredRunSummary): boolean {
   const contestants = run.config?.contestants ?? [];
   if (contestants.length === 0) return false;
-  const hasRealLlm = contestants.some((c) => c.type === 'openrouter');
+  const hasRealLlm = contestants.some((c) => c.type === 'openrouter' || c.type === 'harness');
   return !hasRealLlm;
 }
 
@@ -197,21 +199,39 @@ export function deleteSavedRun(runsDir: string, runId: string): boolean {
   return true;
 }
 
+function resolveStoredHarness(
+  metric: StoredContestantMetric,
+  contestantCfg?: { model?: string; reasoningEffort?: string; type?: string; harness?: string },
+): string | undefined {
+  const type = contestantCfg?.type ?? metric.type;
+  if (type === 'heuristic_bot' || type === 'random_bot' || type === 'mock_llm') return undefined;
+  if (metric.harness) return metric.harness;
+  if (contestantCfg?.harness && contestantCfg.harness !== 'auto') return contestantCfg.harness;
+  if (type === 'openrouter') return 'openrouter';
+  // Infer default auto-routing if an older/partial config omitted resolved harness
+  const m = (contestantCfg?.model ?? metric.model ?? '').toLowerCase();
+  if (m.startsWith('anthropic/') || m.startsWith('claude-')) return 'claude-code';
+  if (m.startsWith('google/') || m.startsWith('gemini-')) return 'antigravity';
+  return 'opencode';
+}
+
 function buildCanonicalKey(
   metric: StoredContestantMetric,
-  contestantCfg?: { model?: string; reasoningEffort?: string; type?: string },
+  contestantCfg?: { model?: string; reasoningEffort?: string; type?: string; harness?: string },
 ): string {
   const type = contestantCfg?.type ?? metric.type;
   if (type === 'heuristic_bot') return 'bot:heuristic_bot';
   if (type === 'random_bot') return 'bot:random_bot';
   const model = contestantCfg?.model ?? metric.model;
   const effort = contestantCfg?.reasoningEffort;
-  return effort ? `${model}@${effort}` : model;
+  const harness = resolveStoredHarness(metric, contestantCfg);
+  const base = effort ? `${model}@${effort}` : model;
+  return harness ? `${harness}:${base}` : base;
 }
 
 export function computeGlobalLeaderboard(
   runsDir: string,
-  filters: { includeMock?: boolean; mode?: string; variant?: string } = {},
+  filters: { includeMock?: boolean; mode?: string; variant?: string; harness?: string } = {},
 ): GlobalLeaderboardResult {
   const includeMock = filters.includeMock ?? false;
   const allRuns = readAllRawSummaries(runsDir)
@@ -227,6 +247,7 @@ export function computeGlobalLeaderboard(
     name: string;
     model: string;
     type: string;
+    harness?: string;
     runIds: Set<string>;
     gamesPlayed: number;
     handsPlayed: number;
@@ -276,10 +297,12 @@ export function computeGlobalLeaderboard(
 
     for (const m of run.leaderboard ?? []) {
       const cfg = cfgById.get(m.contestantId);
+      const harness = resolveStoredHarness(m, cfg);
       const key = buildCanonicalKey(m, cfg);
       localMap.set(m.contestantId, key);
 
       if (!includeMock && (m.type === 'mock_llm' || m.type === 'random_bot')) continue;
+      if (filters.harness && filters.harness !== 'ALL' && harness !== filters.harness) continue;
 
       let acc = accMap.get(key);
       if (!acc) {
@@ -289,6 +312,7 @@ export function computeGlobalLeaderboard(
           name: m.name,
           model: m.model,
           type: m.type,
+          ...(harness ? { harness } : {}),
           runIds: new Set(),
           gamesPlayed: 0,
           handsPlayed: 0,
@@ -399,6 +423,7 @@ export function computeGlobalLeaderboard(
       name: a.name,
       model: a.model,
       type: a.type,
+      ...(a.harness ? { harness: a.harness } : {}),
       runsCount: a.runIds.size,
       runIds: Array.from(a.runIds),
       gamesPlayed: a.gamesPlayed,

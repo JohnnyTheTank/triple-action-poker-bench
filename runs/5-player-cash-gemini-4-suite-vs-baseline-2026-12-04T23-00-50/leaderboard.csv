@@ -1,0 +1,6 @@
+rank,contestantId,name,model,harness,gamesPlayed,handsPlayed,rating,totalSngPoints,avgSngPoints,winRate,avgPlacement,totalNetChips,netUnitsPer100Hands,matchingOptimalityPct,doubleWinRate,foldedBestHandRate,scoopCount,won72Count,firstTryValidRate,fallbackRate,p50LatencyMs,totalTokens,totalCostUsd
+1,gemini-4-neon-high,"Gemini 4 Neon (High)","google/gemini-4-neon","antigravity",1,10,1512,4,4.000,1.0000,1.000,34,340,68.14,66.67,0,0,0,90,10,56997,294027,0
+2,gemini-4-neon-medium,"Gemini 4 Neon (Medium)","google/gemini-4-neon","antigravity",1,10,1506,2,2.000,0.0000,2.000,32,320,71.37,50,0,0,0,100,0,25622,233248,0
+3,gemini-4-hydrogen-high,"Gemini 4 Hydrogen (High)","google/gemini-4-hydrogen","antigravity",1,10,1500,1,1.000,0.0000,3.000,22,220,72.27,50,0,0,0,100,0,15251,412413,0
+4,heuristic-anchor,"Heuristic MC Anchor","heuristic_bot","heuristic_bot",1,10,1494,1,1.000,0.0000,4.000,-6,-60,74.9,50,0,0,0,100,0,1,0,0
+5,gemini-4-carbon-high,"Gemini 4 Carbon (High)","google/gemini-4-carbon","antigravity",1,10,1488,1,1.000,0.0000,5.000,-82,-820,55,0,0,0,0,36.67,63.33,75019,117354,0

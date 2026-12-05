@@ -43,6 +43,7 @@ export class RunStore {
         contestant_id TEXT NOT NULL,
         player_name TEXT NOT NULL,
         model TEXT NOT NULL,
+        harness TEXT,
         seat_index INTEGER NOT NULL,
         placement INTEGER NOT NULL,
         ending_chips INTEGER NOT NULL,
@@ -58,6 +59,7 @@ export class RunStore {
         phase TEXT NOT NULL,
         contestant_id TEXT NOT NULL,
         model TEXT NOT NULL,
+        harness TEXT,
         action_type TEXT NOT NULL,
         attempts INTEGER NOT NULL,
         used_fallback INTEGER NOT NULL,
@@ -67,6 +69,18 @@ export class RunStore {
         timestamp TEXT NOT NULL
       );
     `);
+
+    // Backwards-compatible migration for existing bench.db files created before harness support
+    try {
+      this.db.exec(`ALTER TABLE game_results ADD COLUMN harness TEXT`);
+    } catch {
+      // Column already exists
+    }
+    try {
+      this.db.exec(`ALTER TABLE decision_traces ADD COLUMN harness TEXT`);
+    } catch {
+      // Column already exists
+    }
   }
 
   getGamePath(gameIndex: number): string {
@@ -123,8 +137,8 @@ export class RunStore {
 
     const insertResult = this.db.prepare(`
       INSERT OR REPLACE INTO game_results (
-        game_index, contestant_id, player_name, model, seat_index, placement, ending_chips, net_chips, sng_points
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        game_index, contestant_id, player_name, model, harness, seat_index, placement, ending_chips, net_chips, sng_points
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const p of artifact.players) {
       insertResult.run(
@@ -132,6 +146,7 @@ export class RunStore {
         p.contestantId,
         p.name,
         p.model,
+        p.harness ?? null,
         p.seatIndex,
         p.placement,
         p.endingChips,
@@ -142,8 +157,8 @@ export class RunStore {
 
     const insertTrace = this.db.prepare(`
       INSERT INTO decision_traces (
-        game_index, hand_number, phase, contestant_id, model, action_type, attempts, used_fallback, latency_ms, total_tokens, cost_usd, timestamp
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        game_index, hand_number, phase, contestant_id, model, harness, action_type, attempts, used_fallback, latency_ms, total_tokens, cost_usd, timestamp
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const t of artifact.traces) {
       insertTrace.run(
@@ -152,6 +167,7 @@ export class RunStore {
         t.phase,
         t.contestantId,
         t.model,
+        t.harness ?? null,
         t.action.type,
         t.attempts,
         t.usedFallback ? 1 : 0,

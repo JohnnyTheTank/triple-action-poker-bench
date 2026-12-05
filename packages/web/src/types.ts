@@ -92,6 +92,7 @@ export interface DecisionTrace {
   contestantId: string;
   contestantName: string;
   model: string;
+  harness?: string;
   action: Record<string, unknown>;
   reasoning: string | null;
   rawResponse: string | null;
@@ -114,6 +115,7 @@ export interface ContestantMetrics {
   name: string;
   model: string;
   type: string;
+  harness?: string;
   gamesPlayed: number;
   handsPlayed: number;
   wins: number;

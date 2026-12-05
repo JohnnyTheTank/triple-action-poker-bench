@@ -1,0 +1,69 @@
+{
+  "name": "5-Player Cash Gemini 4 Suite vs Baseline (Antigravity)",
+  "description": "10-hand 5-player Cash Game testing all local Gemini 4 models inside the Antigravity harness (agy) against the Heuristic MC Anchor baseline bot.",
+  "mode": "CASH",
+  "variant": "normal",
+  "maxPlayers": 5,
+  "startingChips": 500,
+  "handsPerGame": 10,
+  "seed": "tap-5p-cash-gemini-agy-v1",
+  "duplicateDeals": false,
+  "baseSeedsCount": 1,
+  "concurrency": 1,
+  "maxRetries": 2,
+  "defaultHarness": "antigravity",
+  "toolPolicy": "none",
+  "sessionMode": "stateless",
+  "timeoutsMs": {
+    "SELECTING": 90000,
+    "MATCHING": 90000,
+    "BETTING": 75000
+  },
+  "contestants": [
+    {
+      "id": "gemini-4-neon-high",
+      "name": "Gemini 4 Neon (High)",
+      "type": "harness",
+      "harness": "antigravity",
+      "model": "google/gemini-4-neon",
+      "harnessModel": "gemini-4-neon-high",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "gemini-4-carbon-high",
+      "name": "Gemini 4 Carbon (High)",
+      "type": "harness",
+      "harness": "antigravity",
+      "model": "google/gemini-4-carbon",
+      "harnessModel": "gemini-4-carbon-high",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "gemini-4-hydrogen-high",
+      "name": "Gemini 4 Hydrogen (High)",
+      "type": "harness",
+      "harness": "antigravity",
+      "model": "google/gemini-4-hydrogen",
+      "harnessModel": "gemini-4-hydrogen-high",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "gemini-4-neon-medium",
+      "name": "Gemini 4 Neon (Medium)",
+      "type": "harness",
+      "harness": "antigravity",
+      "model": "google/gemini-4-neon",
+      "harnessModel": "gemini-4-neon-medium",
+      "reasoningEffort": "medium",
+      "memoryHands": 5
+    },
+    {
+      "id": "heuristic-anchor",
+      "name": "Heuristic MC Anchor",
+      "type": "heuristic_bot"
+    }
+  ]
+}

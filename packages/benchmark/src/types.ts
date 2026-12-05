@@ -1,12 +1,25 @@
 import type { GameAction, GameMode, GamePhase, HandRecord, TableVariant } from '@tap-bench/engine';
+import type { HarnessId, HarnessSessionMode, HarnessToolPolicy } from './harnesses/types.js';
 
-export type ContestantType = 'openrouter' | 'heuristic_bot' | 'random_bot' | 'mock_llm';
+export type ContestantType = 'harness' | 'openrouter' | 'heuristic_bot' | 'random_bot' | 'mock_llm';
 
 export interface ContestantConfig {
   id: string;
   name: string;
   type: ContestantType;
   model?: string;
+  /** Target agent harness ('claude-code', 'antigravity', 'opencode', 'codex', 'openrouter', or 'auto') */
+  harness?: HarnessId | 'auto';
+  /** Optional harness-specific model string override (e.g. "openrouter/openai/gpt-6.2-astra") */
+  harnessModel?: string;
+  /** Tool execution policy inside isolated seat workspace ('none' default, or 'sandboxed') */
+  toolPolicy?: HarnessToolPolicy;
+  /** Harness session lifecycle ('stateless' default, or 'per_game') */
+  sessionMode?: HarnessSessionMode;
+  /** Optional explicit CLI binary path override */
+  binaryPath?: string;
+  /** Optional extra CLI flags appended verbatim */
+  extraArgs?: string[];
   temperature?: number;
   maxTokens?: number;
   reasoningEffort?: 'low' | 'medium' | 'high';
@@ -45,6 +58,12 @@ export interface BenchmarkConfig {
   concurrency?: number;
   maxRetries?: number;
   timeoutsMs?: Partial<PhaseTimeoutsMs>;
+  /** Default harness routing for 'harness' contestants ('auto' routes Anthropic->claude-code, Google->antigravity, others->opencode) */
+  defaultHarness?: HarnessId | 'auto';
+  /** Default tool execution policy across all harness contestants ('none' default) */
+  toolPolicy?: HarnessToolPolicy;
+  /** Default harness session mode across all harness contestants ('stateless' default) */
+  sessionMode?: HarnessSessionMode;
   apiBaseUrl?: string;
   runsDir?: string;
   contestants: ContestantConfig[];
@@ -57,6 +76,7 @@ export interface DecisionTrace {
   contestantId: string;
   contestantName: string;
   model: string;
+  harness?: string;
   action: GameAction;
   reasoning: string | null;
   rawResponse: string | null;
@@ -79,6 +99,7 @@ export interface SavedGamePlayerSummary {
   contestantId: string;
   name: string;
   model: string;
+  harness?: string;
   seatIndex: number;
   startingChips: number;
   endingChips: number;
@@ -109,6 +130,7 @@ export interface ContestantMetrics {
   name: string;
   model: string;
   type: ContestantType;
+  harness?: string;
   gamesPlayed: number;
   handsPlayed: number;
   wins: number;

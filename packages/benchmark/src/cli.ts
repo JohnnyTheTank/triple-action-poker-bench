@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkHarnessesHealth, createDefaultHarnessRegistry, formatHealthReport } from './harnesses/index.js';
 import { renderMarkdownReport } from './metrics/analytics.js';
 import { BenchmarkRunner } from './runner/matchRunner.js';
 import { RunStore } from './storage/runStore.js';
@@ -65,16 +66,37 @@ async function main() {
   const rawRunsDir = flags['runs-dir'] ?? process.env.RUNS_DIR ?? './runs';
   const defaultRunsDir = path.isAbsolute(rawRunsDir) ? rawRunsDir : path.resolve(repoRoot, rawRunsDir);
 
+  if (command === 'doctor') {
+    const registry = createDefaultHarnessRegistry();
+    let config: BenchmarkConfig | undefined;
+    if (flags.config) {
+      const resolvedConfig = path.resolve(process.cwd(), flags.config);
+      config = JSON.parse(fs.readFileSync(resolvedConfig, 'utf8')) as BenchmarkConfig;
+    }
+    const result = await checkHarnessesHealth(registry, config);
+    console.log(formatHealthReport(result.statuses));
+    if (config && !result.ok) {
+      process.exit(1);
+    }
+    return;
+  }
+
   if (command === 'run') {
     const configPath = flags.config;
     if (!configPath) {
-      console.error('Usage: bench run --config <path-to-config.json> [--run-id <id>] [--api-url <url>] [--timeout-ms <ms>] [--runs-dir <dir>]');
+      console.error('Usage: bench run --config <path-to-config.json> [--run-id <id>] [--api-url <url>] [--timeout-ms <ms>] [--tool-policy none|sandboxed] [--session-mode stateless|per_game] [--runs-dir <dir>]');
       process.exit(1);
     }
     const resolvedConfig = path.resolve(process.cwd(), configPath);
     const config = JSON.parse(fs.readFileSync(resolvedConfig, 'utf8')) as BenchmarkConfig;
     config.runsDir = defaultRunsDir;
     if (flags['api-url']) config.apiBaseUrl = flags['api-url'];
+    if (flags['tool-policy'] === 'none' || flags['tool-policy'] === 'sandboxed') {
+      config.toolPolicy = flags['tool-policy'];
+    }
+    if (flags['session-mode'] === 'stateless' || flags['session-mode'] === 'per_game') {
+      config.sessionMode = flags['session-mode'];
+    }
     if (flags.hands) {
       const h = Number(flags.hands);
       if (Number.isInteger(h)) {
@@ -85,7 +107,10 @@ async function main() {
     applyTimeoutFlags(config, flags);
 
     const runner = new BenchmarkRunner();
-    const summary = await runner.run(config, { runId: flags['run-id'] });
+    const summary = await runner.run(config, {
+      runId: flags['run-id'],
+      skipPreflight: flags['skip-preflight'] === 'true',
+    });
     console.log('\n' + renderMarkdownReport(summary.name, summary.config.mode, summary.config.variant, summary.leaderboard));
     return;
   }
@@ -132,8 +157,9 @@ async function main() {
   console.log(`Triple Action Poker LLM Benchmark CLI
 
 Commands:
-  run     --config <file.json> [--run-id <id>] [--api-url <url>] [--runs-dir <dir>]
-  resume  --run-id <id> [--runs-dir <dir>]
+  doctor  [--config <file.json>]
+  run     --config <file.json> [--run-id <id>] [--api-url <url>] [--hands <n>] [--timeout-ms <ms>] [--tool-policy none|sandboxed] [--session-mode stateless|per_game] [--runs-dir <dir>]
+  resume  --run-id <id> [--timeout-ms <ms>] [--runs-dir <dir>]
   report  --run-id <id> [--runs-dir <dir>]
 `);
 }

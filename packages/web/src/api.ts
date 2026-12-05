@@ -31,11 +31,13 @@ export async function fetchGlobalLeaderboard(filters?: {
   includeMock?: boolean;
   mode?: string;
   variant?: string;
+  harness?: string;
 }): Promise<GlobalLeaderboardData> {
   const params = new URLSearchParams();
   if (filters?.includeMock) params.set('includeMock', 'true');
   if (filters?.mode && filters.mode !== 'ALL') params.set('mode', filters.mode);
   if (filters?.variant && filters.variant !== 'ALL') params.set('variant', filters.variant);
+  if (filters?.harness && filters.harness !== 'ALL') params.set('harness', filters.harness);
   const qs = params.toString();
   const res = await fetch(`/api/v1/leaderboard${qs ? `?${qs}` : ''}`);
   if (!res.ok) throw new Error('Failed to load global leaderboard');

@@ -577,11 +577,12 @@ export async function createApiServer(options: ApiServerOptions = {}): Promise<F
   // --- Saved Benchmark Runs Inspection & Global Aggregation ---
 
   app.get('/api/v1/leaderboard', async (req) => {
-    const q = req.query as { includeMock?: string; mode?: string; variant?: string };
+    const q = req.query as { includeMock?: string; mode?: string; variant?: string; harness?: string };
     return computeGlobalLeaderboard(runsDir, {
       includeMock: q.includeMock === 'true',
       mode: q.mode,
       variant: q.variant,
+      harness: q.harness,
     });
   });
 

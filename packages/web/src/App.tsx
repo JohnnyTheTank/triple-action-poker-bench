@@ -32,6 +32,7 @@ export const App: React.FC = () => {
   const [filters, setFilters] = useState<LeaderboardFilters>({
     includeMock: false,
     variant: 'ALL',
+    harness: 'ALL',
   });
   const [runs, setRuns] = useState<RunListEntry[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
@@ -189,7 +190,7 @@ export const App: React.FC = () => {
                 Triple Action Poker <span className="text-emerald-400">LLM Bench</span>
               </h1>
               <p className="text-[11px] text-slate-400">
-                Cash Game &amp; Sit&apos;n&apos;Go Arena · OpenRouter Benchmark · Live SSE
+                Cash Game &amp; Sit&apos;n&apos;Go Arena · Agent Harnesses (Claude Code / Antigravity / OpenCode) · Live SSE
               </p>
             </div>
           </div>

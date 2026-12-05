@@ -1,0 +1,69 @@
+{
+  "name": "5-Player Cash Top-5 Open-Source (OpenCode High)",
+  "description": "Top 5 open-weights frontier models in High reasoning running inside the OpenCode harness (15 hands/table, 5 duplicate seat rotations).",
+  "mode": "CASH",
+  "variant": "normal",
+  "maxPlayers": 5,
+  "startingChips": 500,
+  "handsPerGame": 15,
+  "seed": "tap-5p-cash-opensource-opencode-v1",
+  "duplicateDeals": true,
+  "baseSeedsCount": 1,
+  "concurrency": 2,
+  "maxRetries": 2,
+  "defaultHarness": "opencode",
+  "toolPolicy": "none",
+  "sessionMode": "stateless",
+  "timeoutsMs": {
+    "SELECTING": 75000,
+    "MATCHING": 90000,
+    "BETTING": 75000
+  },
+  "contestants": [
+    {
+      "id": "minimax-m4-oc",
+      "name": "MiniMax M4 (High)",
+      "type": "harness",
+      "harness": "opencode",
+      "model": "minimax/minimax-m4",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "glm-5-4-oc",
+      "name": "GLM-5.4 (High)",
+      "type": "harness",
+      "harness": "opencode",
+      "model": "z-ai/glm-5.4",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "kimi-k3-1-pro-oc",
+      "name": "Kimi K3.1 Pro (High)",
+      "type": "harness",
+      "harness": "opencode",
+      "model": "moonshotai/kimi-k3.1-pro",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "qwen3-8-2-4t-oc",
+      "name": "Qwen3.8 2.4T (High)",
+      "type": "harness",
+      "harness": "opencode",
+      "model": "qwen/qwen3.8-2.4t-a95b",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    },
+    {
+      "id": "deepseek-v4-pro-oc",
+      "name": "DeepSeek V4 Pro (High)",
+      "type": "harness",
+      "harness": "opencode",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "reasoningEffort": "high",
+      "memoryHands": 5
+    }
+  ]
+}
